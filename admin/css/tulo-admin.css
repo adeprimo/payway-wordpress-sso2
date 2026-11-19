@@ -3,7 +3,8 @@
     display:none;
 }
 
-textarea[name="tulo_whitelist_ip"]
+textarea[name="tulo_whitelist_ip"],
+textarea.tulo_bot_user_agents
 {
     width:80%;
     height:300px;

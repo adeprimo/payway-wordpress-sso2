@@ -37,6 +37,14 @@ if(isset($_POST['action']) && $_POST['action'] == 'update')
     update_option('tulo_trusted_proxies', sanitize_textarea_field(stripslashes($_POST["tulo_trusted_proxies"] ?? "")));
     update_option('tulo_except_header_name', $_POST["tulo_except_header_name"]);
     update_option('tulo_except_header_value', $_POST["tulo_except_header_value"]);
+    $bot_user_agents = Tulo_Payway_API_SSO2::split_lines(sanitize_textarea_field(stripslashes($_POST["tulo_bot_user_agents"] ?? "")));
+    if ($bot_user_agents === Tulo_Payway_API_SSO2::DEFAULT_BOT_USER_AGENTS) {
+        // Do not store an unchanged default list, so that future changes to the defaults apply.
+        delete_option('tulo_bot_user_agents');
+    } else {
+        // An empty value disables bot detection.
+        update_option('tulo_bot_user_agents', implode("\n", $bot_user_agents));
+    }
     update_option('tulo_expose_account_id', isset($_POST["tulo_expose_account_id"]) ? "on" : "");
     update_option('tulo_expose_email', isset($_POST["tulo_expose_email"]) ? "on" : "");
     update_option('tulo_expose_customer_number', isset($_POST["tulo_expose_customer_number"]) ? "on" : "");
@@ -272,6 +280,9 @@ function tulo_server_render_exceptions() {
     $headervalue_value = get_option($headervalue_key);
     $proxies_key = 'tulo_trusted_proxies';
     $proxies_value = get_option($proxies_key);
+    $botagents_key = 'tulo_bot_user_agents';
+    // Prefill with the saved list, or the defaults if the option is not set.
+    $botagents_value = implode("\n", Tulo_Payway_API_SSO2::get_saved_bot_user_agents());
  ?>
     <h2><?php _e('SSO Exceptions', 'tulo') ?></h2>
     <table class="form-table">
@@ -332,6 +343,21 @@ function tulo_server_render_exceptions() {
             </th>
             <td>
                 <?php _e('Whitelisted IP addresses are matched against the connecting address (REMOTE_ADDR). If that address is a trusted proxy, the client address from X-Forwarded-For is matched as well.', 'tulo'); ?>
+            </td>
+        </tr>
+        <tr>
+            <th scope="row">
+                <label for="<?php echo $botagents_key; ?>">
+                    <?php _e('Bot user agents', 'tulo'); ?>
+                    <i><?php _e('One name per line', 'tulo'); ?></i>
+                </label>
+            </th>
+            <td>
+                <textarea name="<?php echo $botagents_key; ?>" id="<?php echo $botagents_key; ?>" class="tulo_bot_user_agents"><?php echo esc_textarea($botagents_value); ?></textarea>
+                <p>
+                    <button type="button" class="button" data-defaults="<?php echo esc_attr(implode("\n", Tulo_Payway_API_SSO2::DEFAULT_BOT_USER_AGENTS)); ?>" onclick="document.getElementById('<?php echo $botagents_key; ?>').value = this.dataset.defaults;"><?php _e('Restore default list', 'tulo'); ?></button>
+                </p>
+                <p class="description"><?php _e('Requests whose User-Agent contains any of these names (case-insensitive) are treated as bots and skip SSO identification. An empty value disables bot detection.', 'tulo'); ?></p>
             </td>
         </tr>
     </table>

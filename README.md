@@ -170,6 +170,25 @@ Requests that send a specific HTTP header with a specific value have access to t
 
 Enter the header name as PHP sees it in `$_SERVER`: `HTTP_` followed by the header name in upper case, with dashes replaced by underscores. For example, the header `Tulo-Bypass` is entered as `HTTP_TULO_BYPASS`. Both the name and the value must be filled in. The value works like a password, so use a long, random value and keep it secret.
 
+#### Bot user agents
+
+Requests whose `User-Agent` header contains one of the listed names are treated as bots (for example search engines, link preview services and monitoring tools) and skip SSO identification. Enter one name per line. Matching is case-insensitive and literal; names are not regular expressions.
+
+Default list:
+
+`alexa`, `bot`, `crawler`, `crawling`, `facebookexternalhit`, `feedburner`, `google web preview`, `nagios`, `postrank`, `pingdom`, `slurp`, `spider`, `yahoo!`, `yandex`, `ias-or`, `integralads`, `verity`
+
+The field is prefilled with the default list. A saved list replaces the default list, and an empty field disables bot detection. **Restore default list** fills the field with the default list. Saving the default list deletes the option, so that future changes to the defaults apply.
+
+The list can also be modified in code with the `tulo_bot_user_agents` filter. Returning an empty array disables bot detection:
+
+```php
+add_filter('tulo_bot_user_agents', function ($agents) {
+    $agents[] = 'my-monitoring-tool';
+    return $agents;
+});
+```
+
 #### Available shortcodes to use in restriction handling
 
 * [tulo_user_name]
