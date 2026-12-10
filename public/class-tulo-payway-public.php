@@ -534,17 +534,19 @@ class Tulo_Payway_Server_Public {
             if (!$late_init) {
                 $output .= '<script type="text/javascript">new TuloPaywall().Init(paywallCfg);</script>';
             } else {
-                $restrictions = base64_encode(serialize($post_restrictions));
+                // Only the post id goes to the browser; ajax_paywall_jwt() reads the
+                // restrictions from post meta, never from the request.
+                $post_id = intval(get_the_ID());
                 $output .= '<script type="text/javascript">
-                    var restrictions = "'.$restrictions.'";
-                    async function generatePaywallSignature(restrictions) {
+                    var tuloPostId = '.$post_id.';
+                    async function generatePaywallSignature(postId) {
                         var response = await fetch(tulo_params.url, {
                             method: "POST",
                             credentials: "include",
                             headers: {
                                 "Content-Type": "application/x-www-form-urlencoded",
                             },
-                            body: "action=tulo_pw_signature&restrictions="+restrictions
+                            body: "action=tulo_pw_signature&post_id="+encodeURIComponent(postId)
                         });
                         if (response.ok) {
                             return await response.text();
@@ -553,7 +555,7 @@ class Tulo_Payway_Server_Public {
                         }
                     }
                     async function initPaywall() {
-                        var pwJWT = await generatePaywallSignature(restrictions);
+                        var pwJWT = await generatePaywallSignature(tuloPostId);
                         if (pwJWT != "error") {
                             paywallCfg.jwtToken = pwJWT;
                             new TuloPaywall().Init(paywallCfg);
@@ -677,15 +679,29 @@ class Tulo_Payway_Server_Public {
     }
 
     public function ajax_paywall_jwt() {        
-        $restrictions = base64_decode(filter_input(INPUT_POST, 'restrictions'));
-        $post_restrictions = unserialize($restrictions);
+        header('Content-Type: text/plain');
+        $post_id = filter_input(INPUT_POST, 'post_id', FILTER_VALIDATE_INT);
+        $post = $post_id ? get_post($post_id) : null;
+        // is_post_publicly_viewable() is WP 5.7+, the plugin supports 5.6
+        $viewable = $post && (function_exists('is_post_publicly_viewable')
+            ? is_post_publicly_viewable($post)
+            : get_post_status($post) === 'publish');
+        if (!$viewable) {
+            $this->common->write_log("<CLIENT> no publicly viewable post for signature request: ".var_export($post_id, true));
+            echo "error";
+            wp_die();
+        }
+        $post_restrictions = Tulo_Payway_Server_Public::get_post_restrictions($post->ID);
+        if (empty($post_restrictions) || !is_array($post_restrictions)) {
+            $this->common->write_log("<CLIENT> post ".$post->ID." has no restrictions, no signature");
+            echo "error";
+            wp_die();
+        }
         $onlyLoggedInRequired = $this->restrictions_require_login_only($post_restrictions);
-        $this->common->write_log("<CLIENT> post restrictions unserialized: ".print_r($post_restrictions, true));
+        $this->common->write_log("<CLIENT> post ".$post->ID." restrictions: ".print_r($post_restrictions, true));
         $paywall = new Tulo_Paywall_Common();
         $signature = $paywall->get_signature($post_restrictions, $onlyLoggedInRequired);
         $this->common->write_log("<CLIENT> generated signature: ".$signature);
-        
-        header('Content-Type: text/plain');
         echo $signature;
         wp_die();
     }

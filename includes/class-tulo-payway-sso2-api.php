@@ -40,6 +40,7 @@ class Tulo_Payway_API_SSO2 {
     const SESSION_ESTABLISHED_STATUS_WARM = "warm";
     const SESSION_ESTABLISHED_STATUS_NOEXIST = "nosession";
     const SESSION_COOKIE_NAME = "tpw_sso";
+    const SESSION_TIME_COOKIE_NAME = "tpw_sso_session_time";
 
     /**
      * Initialize the class and set its properties.
@@ -939,7 +940,7 @@ class Tulo_Payway_API_SSO2 {
         }
         $data = json_encode(["sid" => $sid, "sts" => $sts]);
         $this->common->write_log("Setting initial sso cookie: ".$data);
-        $this->set_cookie(Tulo_Payway_API_SSO2::SESSION_COOKIE_NAME, $data);
+        $this->set_signed_cookie(Tulo_Payway_API_SSO2::SESSION_COOKIE_NAME, $data);
         $this->set_sso_session_time();
     }
 
@@ -1011,12 +1012,12 @@ class Tulo_Payway_API_SSO2 {
             }
 
             $this->common->write_log("!! Writing session data: ".json_encode($session_data));
-            $this->set_cookie(Tulo_Payway_API_SSO2::SESSION_COOKIE_NAME, json_encode($session_data));
+            $this->set_signed_cookie(Tulo_Payway_API_SSO2::SESSION_COOKIE_NAME, json_encode($session_data));
         }
     }
 
     private function get_session_data() {
-        $data = $this->get_cookie(Tulo_Payway_API_SSO2::SESSION_COOKIE_NAME);
+        $data = $this->get_signed_cookie(Tulo_Payway_API_SSO2::SESSION_COOKIE_NAME);
         if ($data != null)  {
             $data = json_decode($data);
             if (isset($data->sts))
@@ -1032,7 +1033,7 @@ class Tulo_Payway_API_SSO2 {
 
     private function set_sso_session_time() {
         $data = ["established" => time()];
-        $this->set_cookie("tpw_sso_session_time", json_encode($data));
+        $this->set_signed_cookie(Tulo_Payway_API_SSO2::SESSION_TIME_COOKIE_NAME, json_encode($data));
     }
 
     protected function set_session_error($error) {
@@ -1055,7 +1056,56 @@ class Tulo_Payway_API_SSO2 {
     }
 
     private function get_sso_session_time() {
-        return json_decode($this->get_cookie("tpw_sso_session_time"));
+        $data = $this->get_signed_cookie(Tulo_Payway_API_SSO2::SESSION_TIME_COOKIE_NAME);
+        return $data == null ? null : json_decode($data);
+    }
+
+    /**
+     * Key for the session cookie signatures. Defaults to a value derived from the site's
+     * own auth salt. Installs that share cookies via tulo_cookie_domain must define the
+     * same TULO_SESSION_COOKIE_KEY in wp-config.php, or they reject each other's cookies.
+     */
+    private function cookie_key() {
+        if (defined('TULO_SESSION_COOKIE_KEY') && TULO_SESSION_COOKIE_KEY !== '') {
+            return (string) TULO_SESSION_COOKIE_KEY;
+        }
+        return hash_hmac('sha256', 'tulo-payway-session', wp_salt('auth'));
+    }
+
+    private function cookie_mac($cookie_name, $json) {
+        $mac = hash_hmac('sha256', $cookie_name.'|'.$json, $this->cookie_key(), true);
+        return rtrim(strtr(base64_encode($mac), '+/', '-_'), '=');
+    }
+
+    /**
+     * The session cookies decide login state and entitlements, so they carry an HMAC:
+     * "<base64 json>.<base64url hmac>". The cookie name is part of the MAC so one signed
+     * value cannot be replayed under another cookie name.
+     */
+    private function set_signed_cookie($cookie_name, $json) {
+        $value = base64_encode($json).'.'.$this->cookie_mac($cookie_name, $json);
+        $this->set_cookie($cookie_name, $value, "", $encode=false);
+    }
+
+    /**
+     * Returns the JSON of a signed cookie, or null. A cookie with a missing or wrong
+     * signature (tampered, or written by a version before 1.3.4) is deleted, so the
+     * visitor falls back to a cold session or identify and gets fresh data from Payway.
+     */
+    private function get_signed_cookie($cookie_name) {
+        if (!isset($_COOKIE[$cookie_name])) {
+            return null;
+        }
+        $parts = explode('.', $_COOKIE[$cookie_name]);
+        if (count($parts) == 2) {
+            $json = base64_decode($parts[0], true);
+            if ($json !== false && hash_equals($this->cookie_mac($cookie_name, $json), $parts[1])) {
+                return $json;
+            }
+        }
+        $this->common->write_log("!! ".$cookie_name." cookie has no valid signature, discarding it");
+        $this->delete_cookie($cookie_name);
+        return null;
     }
 
 
