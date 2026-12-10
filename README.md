@@ -15,6 +15,12 @@ From version 1.2.0 the plugin now also supports [Tulo Paywall](https://docs.worl
 
 ## Changelog
 
+### 1.3.4
+
+* Security: A visitor could write their own `tpw_sso` cookie, listing any products, and read restricted content without a Tulo Payway account. The `tpw_sso` and `tpw_sso_session_time` cookies are now signed with a key known only to the site, and a cookie with a missing or wrong signature is discarded. Visitors with a cookie from an earlier version have their session refreshed from Tulo Payway on their next page view; logged-in visitors stay logged in.
+* Security: With "client-side rendering" enabled, the Paywall signature request (`tulo_pw_signature`) sent the post's restrictions as serialized PHP data and the server unserialized whatever the browser sent. It now sends only the post id, and the server reads the restrictions from the post. **Clear the page cache after updating**: cached pages still contain the old request, and the Paywall does not load on them until they are regenerated.
+* New: the optional `TULO_SESSION_COOKIE_KEY` constant sets the cookie signing key, see [Sharing cookies between sites](#sharing-cookies-between-sites).
+
 ### 1.3.3
 
 * Changed: with "Product Paywall key" enabled, a product without a `paywall key` no longer falls back to its product code. An empty paywall code is sent, so the Paywall service selects its default Paywall.
@@ -234,6 +240,18 @@ Functionality where the user can mark a checkbox upon login to "remember" the se
 * If a user logs in to Tulo Payway a session is established and the user is automatically logged in to any other websites (which supports SSO2) the user visits in the same browser.
 * If the user closes the browser and then re-open the browser again to go back to any of the sites connected to Tulo Payway SSO2 it gets automatically a session in SSO2 and user-data is fetched.
 * If the user in the same browser logs out on any of the websites connected to Tulo Payway SSO2 it will also be logged out from all websites.
+
+#### Sharing cookies between sites
+
+The `tpw_sso` and `tpw_sso_session_time` cookies are signed. By default the key is derived from the site's `AUTH_SALT`/`AUTH_KEY` in `wp-config.php`, so no configuration is needed for a single site.
+
+If several separate WordPress installations share the `tpw_*` cookies through the "Cookie domain" setting, each one rejects the cookies the others write and the visitor's session is refreshed on every switch between sites. Give all of them the same key in `wp-config.php`:
+
+```php
+define('TULO_SESSION_COOKIE_KEY', '<a long random string, the same on every site>');
+```
+
+Keep the key secret: anyone who knows it can create cookies that give access to restricted content. Changing it makes every visitor's session refresh once.
 
 ### Caching
 
