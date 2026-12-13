@@ -440,6 +440,22 @@ msgstr "IP address checks are done in the following order:"
 msgid "checks for multiple ip-addresses separated by comma"
 msgstr "checks for multiple ip-addresses separated by comma"
 
+#: admin/tulo-payway-server-settings.php
+msgid "Bot user agents"
+msgstr "Bot user agents"
+
+#: admin/tulo-payway-server-settings.php
+msgid "Restore default list"
+msgstr "Restore default list"
+
+#: admin/tulo-payway-server-settings.php
+msgid "One name per line"
+msgstr "One name per line"
+
+#: admin/tulo-payway-server-settings.php
+msgid "Requests whose User-Agent contains any of these names (case-insensitive) are treated as bots and skip SSO identification. An empty value disables bot detection."
+msgstr "Requests whose User-Agent contains any of these names (case-insensitive) are treated as bots and skip SSO identification. An empty value disables bot detection."
+
 #: admin/tulo-payway-server-settings.php:357
 #, php-format
 msgid ""

@@ -602,14 +602,77 @@ class Tulo_Payway_API_SSO2 {
         return $url;
     }
 
+    /**
+     * Default bot user agent names, used when the tulo_bot_user_agents option is not set.
+     * Each name is matched as a case-insensitive substring of the User-Agent header.
+     */
+    const DEFAULT_BOT_USER_AGENTS = array(
+        "alexa",
+        "bot",
+        "crawler",
+        "crawling",
+        "facebookexternalhit",
+        "feedburner",
+        "google web preview",
+        "nagios",
+        "postrank",
+        "pingdom",
+        "slurp",
+        "spider",
+        "yahoo!",
+        "yandex",
+        "ias-or",
+        "integralads",
+        "verity"
+    );
+
+    /**
+     * Returns the bot user agent names from the tulo_bot_user_agents option, without
+     * applying the filter.
+     *
+     * @return string[] The saved names, DEFAULT_BOT_USER_AGENTS if the option is not set,
+     *                  or an empty array if bot detection is disabled.
+     */
+    public static function get_saved_bot_user_agents() {
+        $saved = get_option('tulo_bot_user_agents', false);
+        if ($saved === false) {
+            return self::DEFAULT_BOT_USER_AGENTS;
+        }
+        return self::split_lines(implode("\n", (array) $saved));
+    }
+
+    /**
+     * Returns the bot user agent names after applying the tulo_bot_user_agents filter.
+     *
+     * @return string[] Trimmed, non-empty names. An empty array disables bot detection.
+     */
+    public static function get_bot_user_agents() {
+        $agents = apply_filters('tulo_bot_user_agents', self::get_saved_bot_user_agents());
+        return self::split_lines(implode("\n", (array) $agents));
+    }
+
+    /**
+     * Splits text into lines, trims each line and removes empty lines.
+     *
+     * @param string $text
+     * @return string[]
+     */
+    public static function split_lines($text) {
+        $lines = array_map('trim', preg_split('/\r\n|\r|\n/', (string) $text));
+        return array_values(array_filter($lines, 'strlen'));
+    }
+
     private function isBot() {
-        $crawlers = "alexa|bot|crawl(er|ing)|facebookexternalhit|feedburner|google web preview|nagios|postrank|pingdom|slurp|spider|yahoo!|yandex|ias-or|integralads|verity";
-        $pattern = "/".$crawlers."/i";
-        $agent = $_SERVER['HTTP_USER_AGENT'];
-        if ( preg_match($pattern, $agent) ) {
-            return true;
-        }    
-        return false;    
+        $agent = (string) ($_SERVER['HTTP_USER_AGENT'] ?? "");
+        if ($agent === "") {
+            return false;
+        }
+        foreach (self::get_bot_user_agents() as $name) {
+            if (stripos($agent, $name) !== false) {
+                return true;
+            }
+        }
+        return false;
     }
 
     protected function refresh_session($triggerNewTicket = false) {

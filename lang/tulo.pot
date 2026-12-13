@@ -205,6 +205,22 @@ msgstr ""
 msgid "Whitelisted IP addresses are matched against the connecting address (REMOTE_ADDR). If that address is a trusted proxy, the client address from X-Forwarded-For is matched as well."
 msgstr ""
 
+#: admin/tulo-payway-server-settings.php
+msgid "Bot user agents"
+msgstr ""
+
+#: admin/tulo-payway-server-settings.php
+msgid "Restore default list"
+msgstr ""
+
+#: admin/tulo-payway-server-settings.php
+msgid "One name per line"
+msgstr ""
+
+#: admin/tulo-payway-server-settings.php
+msgid "Requests whose User-Agent contains any of these names (case-insensitive) are treated as bots and skip SSO identification. An empty value disables bot detection."
+msgstr ""
+
 #: admin/tulo-payway-server-settings.php:256
 msgid "Tulo Paywall is enabled on this website! See <a href=\""
 msgstr ""
